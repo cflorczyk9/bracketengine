@@ -11,6 +11,7 @@ test('data has 64 teams, each with ratings, stats and a logo path', () => {
   for (const t of data.teams) {
     assert.ok(t.adjoe > 80 && t.adjde > 80 && t.tempo > 55, t.name);
     assert.ok(t.logo && t.color, t.name);
+    assert.ok(require('fs').existsSync(path.join(__dirname, '..', t.logo)), 'logo file missing: ' + t.logo);
     for (const m of M.MOVES) { assert.ok(t.pct[m.stat] >= 0 && t.pct[m.stat] <= 1, t.name + ' ' + m.stat); }
   }
 });
@@ -85,4 +86,24 @@ test('the live health bar ends at 100 or 0 and starts at the pre-game win chance
   const last = f.rounds[f.rounds.length - 1];
   assert.ok(last.hpA === 1 || last.hpA === 0);
   assert.ok(Math.abs(M.liveWinProb(0, f.exp.margin, 0) - f.exp.winProb) < 1e-9);
+});
+
+test('overtime rounds carry no move nudge, so the 5-point cap holds in long games', () => {
+  const a = T('Michigan'), b = T('Houston');
+  const r = M.rng(77);
+  let seen = 0;
+  for (let i = 0; i < 4000 && seen < 20; i++) {
+    const on = M.fight(a, b, meta, M.rng(1000 + i), { nudge: true });
+    if (!on.ot) continue;
+    seen++;
+    const off = M.fight(a, b, meta, M.rng(1000 + i), { nudge: false });
+    // Same random draws: regulation scores may differ by the nudge, but overtime scoring adds nothing extra.
+    const otOn = on.rounds.filter((x) => x.ot), otOff = off.rounds.filter((x) => x.ot);
+    if (otOn.length && otOff.length && on.rounds[9].scoreA === off.rounds[9].scoreA && on.rounds[9].scoreB === off.rounds[9].scoreB) {
+      assert.strictEqual(otOn[0].ptsA, otOff[0].ptsA);
+      assert.strictEqual(otOn[0].ptsB, otOff[0].ptsB);
+    }
+    assert.notStrictEqual(on.scoreA, on.scoreB);
+  }
+  assert.ok(seen > 0, 'no overtime games found');
 });

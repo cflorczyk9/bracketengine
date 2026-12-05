@@ -442,13 +442,18 @@
 
   document.addEventListener('click', (e) => {
     const tb = e.target.closest('.team-btn');
-    if (tb) { S.picked = S.teams.find((t) => t.name === tb.dataset.team); renderPick(); return; }
+    if (tb) { const t = S.teams.find((x) => x.name === tb.dataset.team); if (t !== S.picked) S.pendingSeed = null; S.picked = t; renderPick(); return; }
     const sp = e.target.closest('[data-speed]');
     if (sp) { S.speed = Number(sp.dataset.speed); document.querySelectorAll('[data-speed]').forEach((b) => b.setAttribute('aria-pressed', String(b === sp))); return; }
     const tab = e.target.closest('.tab');
     if (tab) {
       if (tab.dataset.view === 'bracket') { renderBracket(); show('bracket'); }
-      else { show('fight'); if (!S.playing && S.revealed < S.step) playFight(S.step); }
+      else {
+        show('fight');
+        const cur = S.path[S.step];
+        if (!S.playing && S.revealed < S.step) playFight(S.step);
+        else if (!S.playing && cur && cur.game.winner === S.picked && S.step < 5 && S.revealed < 5) nextFight();
+      }
       return;
     }
     const act = e.target.closest('[data-action]');
@@ -456,7 +461,7 @@
     switch (act.dataset.action) {
       case 'start': startRun(S.picked, S.pendingSeed || newSeed()); S.pendingSeed = null; break;
       case 'again': startRun(S.picked, newSeed()); break;
-      case 'home': clearTimers(); closeOverlay(); S.tour = null; $('runMeta').textContent = ''; history.replaceState(null, '', location.pathname); renderPick(); show('pick'); break;
+      case 'home': clearTimers(); closeOverlay(); S.tour = null; S.pendingSeed = null; $('runMeta').textContent = ''; history.replaceState(null, '', location.pathname); renderPick(); show('pick'); break;
       case 'next': nextFight(); break;
       case 'see-bracket': clearTimers(); closeOverlay(); renderBracket(); show('bracket'); break;
       case 'watch-rest': watchRest(); break;

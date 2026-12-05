@@ -102,7 +102,8 @@
     let sa = 0, sb = 0, n = 0, ot = 0;
     const play = (scale) => {
       const mA = pickMove(edA, r), mB = pickMove(edB, r);
-      const shift = useNudge ? (mA.edge - mB.edge) * CFG.NUDGE_PER_ROUND : 0;
+      // Moves only nudge the 10 regulation rounds, so overtime cannot push past the cap.
+      const shift = useNudge && scale === 1 ? (mA.edge - mB.edge) * CFG.NUDGE_PER_ROUND : 0;
       const ga = gauss(r), gb = gauss(r);
       const pa = Math.max(0, Math.round(scale * (ex.pa / CFG.ROUNDS + shift / 2) + Math.sqrt(scale) * sdTeam * ga));
       const pb = Math.max(0, Math.round(scale * (ex.pb / CFG.ROUNDS - shift / 2) + Math.sqrt(scale) * sdTeam * gb));
@@ -112,7 +113,12 @@
       rounds.push({ n, ot: n > CFG.ROUNDS, moveA: mA, moveB: mB, ptsA: pa, ptsB: pb, scoreA: sa, scoreB: sb, hpA: hp });
     };
     for (let i = 0; i < CFG.ROUNDS; i++) play(1);
-    while (sa === sb) { ot += 1; play(1.25); if (ot > 20) { sa += r() < ex.winProb ? 1 : 0; sb += sa === sb ? 1 : 0; } }
+    while (sa === sb && ot < 20) { ot += 1; play(1.25); }
+    if (sa === sb) {  // practically unreachable: settle by the pre-game win chance
+      const last = rounds[rounds.length - 1];
+      if (r() < ex.winProb) sa += 1; else sb += 1;
+      last.scoreA = sa; last.scoreB = sb; last.hpA = sa > sb ? 1 : 0;
+    }
     return { a, b, exp: ex, rounds, scoreA: sa, scoreB: sb, ot, winner: sa > sb ? a : b, loser: sa > sb ? b : a };
   }
 
