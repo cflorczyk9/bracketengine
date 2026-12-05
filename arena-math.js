@@ -110,7 +110,7 @@
       sa += pa; sb += pb; n += 1;
       const regPlayed = Math.min(n, CFG.ROUNDS);
       const hp = n < CFG.ROUNDS ? liveWinProb(sa - sb, ex.margin, regPlayed) : (sa > sb ? 1 : sa < sb ? 0 : 0.5);
-      rounds.push({ n, ot: n > CFG.ROUNDS, moveA: mA, moveB: mB, ptsA: pa, ptsB: pb, scoreA: sa, scoreB: sb, hpA: hp });
+      rounds.push({ n, ot: n > CFG.ROUNDS, moveA: mA, moveB: mB, shift, ptsA: pa, ptsB: pb, scoreA: sa, scoreB: sb, hpA: hp });
     };
     for (let i = 0; i < CFG.ROUNDS; i++) play(1);
     while (sa === sb && ot < 20) { ot += 1; play(1.25); }

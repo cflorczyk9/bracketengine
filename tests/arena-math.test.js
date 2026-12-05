@@ -88,22 +88,30 @@ test('the live health bar ends at 100 or 0 and starts at the pre-game win chance
   assert.ok(Math.abs(M.liveWinProb(0, f.exp.margin, 0) - f.exp.winProb) < 1e-9);
 });
 
-test('overtime rounds carry no move nudge, so the 5-point cap holds in long games', () => {
-  const a = T('Michigan'), b = T('Houston');
-  const r = M.rng(77);
-  let seen = 0;
-  for (let i = 0; i < 4000 && seen < 20; i++) {
-    const on = M.fight(a, b, meta, M.rng(1000 + i), { nudge: true });
-    if (!on.ot) continue;
-    seen++;
-    const off = M.fight(a, b, meta, M.rng(1000 + i), { nudge: false });
-    // Same random draws: regulation scores may differ by the nudge, but overtime scoring adds nothing extra.
-    const otOn = on.rounds.filter((x) => x.ot), otOff = off.rounds.filter((x) => x.ot);
-    if (otOn.length && otOff.length && on.rounds[9].scoreA === off.rounds[9].scoreA && on.rounds[9].scoreB === off.rounds[9].scoreB) {
-      assert.strictEqual(otOn[0].ptsA, otOff[0].ptsA);
-      assert.strictEqual(otOn[0].ptsB, otOff[0].ptsB);
-    }
-    assert.notStrictEqual(on.scoreA, on.scoreB);
+test('overtime rounds carry no move nudge, and regulation nudges stay inside the cap', () => {
+  // Two teams with very uneven move edges, so regulation rounds really do carry a shift.
+  const a = T('Michigan'), b = T('Siena');
+  let otRounds = 0, regShifted = 0;
+  for (let i = 0; i < 20000 && otRounds < 30; i++) {
+    const f = M.fight(a, b, meta, M.rng(5000 + i), { nudge: true });
+    const reg = f.rounds.filter((x) => !x.ot), ot = f.rounds.filter((x) => x.ot);
+    const total = reg.reduce((s, x) => s + x.shift, 0);
+    assert.ok(Math.abs(total) <= M.CFG.MAX_SHIFT + 1e-9, `regulation shift ${total}`);
+    if (reg.some((x) => x.shift !== 0)) regShifted++;
+    for (const x of ot) { assert.strictEqual(x.shift, 0, 'overtime round carried a nudge'); otRounds++; }
   }
-  assert.ok(seen > 0, 'no overtime games found');
+  assert.ok(regShifted > 0, 'test never saw a nudged regulation round');
+  assert.ok(otRounds > 0, 'test never saw an overtime round');
+});
+
+test('a fight that stays tied after 20 overtimes still ends with a winner and a 100/0 health bar', () => {
+  const twin = Object.assign({}, T('Michigan'));
+  const fixed = () => 0.5;  // same random draw every time, so the twins tie every round
+  const f = M.fight(T('Michigan'), twin, meta, fixed);
+  const last = f.rounds[f.rounds.length - 1];
+  assert.strictEqual(f.ot, 20);
+  assert.notStrictEqual(f.scoreA, f.scoreB);
+  assert.strictEqual(last.scoreA, f.scoreA);
+  assert.strictEqual(last.scoreB, f.scoreB);
+  assert.strictEqual(last.hpA, f.scoreA > f.scoreB ? 1 : 0);
 });
