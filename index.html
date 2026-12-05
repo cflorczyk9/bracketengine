@@ -3,180 +3,61 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>March Madness 2026 — Bracket Engine</title>
-<meta name="description" content="March Madness bracket simulator blending KenPom and Torvik efficiency ratings. Weighted probabilities, injury adjustments, and log5 matchup modeling for the 2026 tournament.">
-<meta property="og:title" content="March Madness 2026 — Bracket Engine">
-<meta property="og:description" content="Simulate your bracket with blended KenPom + Torvik ratings, injury adjustments, and weighted probabilities. Every run is different.">
+<title>Bracket Arena: March Madness 2026</title>
+<meta name="description" content="Pick a school. Its logo becomes a fighter, and real team stats decide every fight on the road to the title.">
+<meta property="og:title" content="Bracket Arena: March Madness 2026">
+<meta property="og:description" content="Pick a school and watch its mascot fight through the 2026 bracket. Every fight is decided by real stats.">
 <meta property="og:type" content="website">
-<meta property="og:image" content="og-bracket-engine.png">
+<meta property="og:image" content="og-bracket-arena.png">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="March Madness 2026 — Bracket Engine">
-<meta name="twitter:description" content="Bracket simulator blending KenPom + Torvik ratings with injury adjustments. Every run is unique.">
-<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>▣</text></svg>">
+<meta name="twitter:title" content="Bracket Arena: March Madness 2026">
+<meta name="twitter:description" content="Pick a school and watch its mascot fight through the 2026 bracket. Every fight is decided by real stats.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><circle cx='50' cy='50' r='44' fill='%23E8C48A' stroke='%2314203A' stroke-width='8'/><path d='M6 50h88M50 6v88' stroke='%2314203A' stroke-width='6'/></svg>">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&family=IBM+Plex+Mono:wght@300;400;500;600;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..900&display=swap">
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-<div class="page-wrap">
 
-<div class="header">
-  <div class="global-stats" id="globalStats" style="display:none">
-    <span class="stat-num" id="statTotal">--</span>
-    brackets simulated
-  </div>
-  <div class="tag">KenPom + Torvik Blended Model · March Madness 2026</div>
-  <h1>March Madness <span>Bracket Engine</span></h1>
-  <div class="subtitle">blended KenPom + Torvik efficiency ratings · injury adjustments · log5 weighted simulation<br>
-    <span style="color:var(--mx);opacity:0.5;font-size:0.68rem">Rankings via <a href="https://kenpom.com/" target="_blank" rel="noopener" style="color:var(--mx);text-decoration:none">KenPom.com</a> &amp; <a href="https://barttorvik.com/" target="_blank" rel="noopener" style="color:var(--mx);text-decoration:none">BartTorvik.com</a> →</span>
-  </div>
-  <div class="seed-chip" onclick="rerollSeed()" title="Click to roll a new seed (URL hash). Same seed = same bracket.">
-    Seed <span class="seed-val" id="seedVal">—</span> · ↻ new
-  </div>
-  <div class="header-actions">
-    <button class="reset-btn" onclick="resetAll()">Reset All Picks</button>
-    <button class="share-btn" id="shareBtn" onclick="openSharePanel()">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><polyline points="16 6 12 2 8 6"/><line x1="12" y1="2" x2="12" y2="15"/></svg>
-      <span>Share Bracket</span>
-    </button>
-  </div>
-</div>
+<header class="top">
+  <button class="brand" type="button" data-action="home" aria-label="Bracket Arena, back to pick a school">Bracket Arena</button>
+  <nav class="tabs" id="tabs" hidden aria-label="Run views">
+    <button type="button" class="tab" data-view="fight">Fight</button>
+    <button type="button" class="tab" data-view="bracket">Bracket</button>
+  </nav>
+  <div class="run-meta" id="runMeta"></div>
+</header>
 
-<div class="countdown-bar" id="cdBar">
-  <div class="cd-info"><strong>First Tip-Off</strong><br>(16) UMBC vs (16) Howard · Tue Mar 17 · 6:40 PM ET</div>
-  <div class="cd-digits" id="cdDigits">
-    <div class="cd-block"><div class="cd-val" id="cdD">--</div><div class="cd-lbl">Days</div></div>
-    <div class="cd-sep">:</div>
-    <div class="cd-block"><div class="cd-val" id="cdH">--</div><div class="cd-lbl">Hrs</div></div>
-    <div class="cd-sep">:</div>
-    <div class="cd-block"><div class="cd-val" id="cdM">--</div><div class="cd-lbl">Min</div></div>
-    <div class="cd-sep">:</div>
-    <div class="cd-block"><div class="cd-val" id="cdS">--</div><div class="cd-lbl">Sec</div></div>
-  </div>
-  <div class="cd-live" id="cdLive"><div class="cd-live-dot"></div><div class="cd-live-text">Underway</div></div>
-</div>
-
-<div class="calc-area">
-  <button class="calc-btn" id="calcBtn" onclick="runEngine()"><span>Simulate Bracket</span></button>
-  <div id="simCount" style="font-family:'IBM Plex Mono',monospace;font-size:0.68rem;color:rgba(255,255,255,0.2);margin-top:6px;height:16px"></div>
-  <div class="upset-badge" id="upsetBadge"><span class="ub-num" id="upsetNum">0</span><span class="ub-label">upsets predicted</span></div>
-  <div class="prog-wrap" id="progWrap"><div class="prog-bar" id="progBar"></div></div>
-  <div class="log-area" id="logArea"><div class="log-inner" id="logInner"></div></div>
-</div>
-
-<div id="top-labels" class="bracket-labels-row"></div>
-<div class="bracket-row" id="topRow"></div>
-
-<div class="final-four" id="finalFour"></div>
-
-<div id="bot-labels" class="bracket-labels-row"></div>
-<div class="bracket-row" id="botRow"></div>
-
-<!-- Mobile bracket view -->
-<div class="mobile-bracket" id="mobileBracket"></div>
-
-
-<div class="share-overlay" id="shareOverlay" onclick="closeSharePanel(event)">
-  <div class="share-panel" onclick="event.stopPropagation()">
-    <button class="share-close" onclick="closeSharePanel()">&times;</button>
-    <div class="share-panel-title">Share Your Bracket</div>
-    <div class="share-preview" id="sharePreview"></div>
-    <div class="share-options">
-      <div class="share-option" onclick="copyBracketText()">
-        <div class="share-icon copy"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></div>
-        <div>
-          <div class="share-label">Copy to Clipboard</div>
-          <div class="share-sublabel">Full bracket breakdown</div>
-        </div>
-      </div>
-      <div class="share-option" onclick="shareTwitter()">
-        <div class="share-icon x"><svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg></div>
-        <div>
-          <div class="share-label">Post on X</div>
-          <div class="share-sublabel">Champion + Final Four picks</div>
-        </div>
-      </div>
-      <div class="share-option" onclick="shareLinkedIn()">
-        <div class="share-icon li"><svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M20.447 20.452h-3.554v-5.569c0-1.328-.027-3.037-1.852-3.037-1.853 0-2.136 1.445-2.136 2.939v5.667H9.351V9h3.414v1.561h.046c.477-.9 1.637-1.85 3.37-1.85 3.601 0 4.267 2.37 4.267 5.455v6.286zM5.337 7.433a2.062 2.062 0 0 1-2.063-2.065 2.064 2.064 0 1 1 2.063 2.065zm1.782 13.019H3.555V9h3.564v11.452zM22.225 0H1.771C.792 0 0 .774 0 1.729v20.542C0 23.227.792 24 1.771 24h20.451C23.2 24 24 23.227 24 22.271V1.729C24 .774 23.2 0 22.222 0h.003z"/></svg></div>
-        <div>
-          <div class="share-label">Share on LinkedIn</div>
-          <div class="share-sublabel">Post your bracket picks</div>
-        </div>
-      </div>
-      <div class="share-option" onclick="shareEmail()">
-        <div class="share-icon email"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/></svg></div>
-        <div>
-          <div class="share-label">Send via Email</div>
-          <div class="share-sublabel">Full bracket with methodology</div>
-        </div>
-      </div>
-      <div class="share-option" onclick="exportPicks()">
-        <div class="share-icon copy"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/></svg></div>
-        <div>
-          <div class="share-label">Export Picks for ESPN</div>
-          <div class="share-sublabel">Copy prompt for Claude browser extension</div>
-        </div>
-      </div>
+<main>
+  <section id="pick" class="screen" aria-labelledby="pickTitle">
+    <div class="pick-head">
+      <h1 id="pickTitle" tabindex="-1" data-focus>Choose your fighter</h1>
+      <p>Pick any of the 64 schools. Its logo becomes a fighter, and the game plays its run through the 2026 bracket. Real team stats decide every fight.</p>
     </div>
-  </div>
-</div>
-<div class="share-toast" id="shareToast"></div>
-
-<div id="breakdownSection" class="breakdown" style="display:none">
-
-  <div class="bd-divider"></div>
-
-  <div class="bd-grid">
-    <div class="bd-card">
-      <div class="bd-card-title" style="color:var(--mx)" onclick="toggleGridCards()"><span>Injury Adjustments</span><span class="bd-chevron">▶</span></div>
-      <div class="bd-card-body">
-        <div class="bd-card-sub">Applied to blended rating after KenPom + Torvik merge</div>
-        <div id="injuryTable"></div>
-      </div>
+    <div class="pick-layout">
+      <div class="regions" id="regions"></div>
+      <aside class="pick-panel" id="pickPanel" aria-label="Your pick"></aside>
     </div>
+  </section>
 
-    <div class="bd-card">
-      <div class="bd-card-title" style="color:var(--mx)" onclick="toggleGridCards()"><span>Upset Picks</span><span class="bd-chevron">▶</span></div>
-      <div class="bd-card-body">
-        <div class="bd-card-sub">Games where the model favors the lower seed</div>
-        <div id="upsetTable"></div>
-      </div>
-    </div>
-  </div>
+  <section id="fight" class="screen" hidden aria-label="Fight"></section>
+  <section id="bracket" class="screen" hidden aria-label="Bracket"></section>
+  <section id="result" class="screen" hidden aria-label="Result"></section>
+</main>
 
-  <div class="bd-card bd-card-wide">
-    <div class="bd-card-title" style="color:var(--mx)" onclick="toggleBdCard(this)"><span>Round-by-Round Win Probabilities</span><span class="bd-chevron">▶</span></div>
-    <div class="bd-card-body">
-      <div class="bd-card-sub">Model confidence for each predicted winner</div>
-      <div id="probTable"></div>
-    </div>
-  </div>
-
-  <div class="bd-card bd-card-wide">
-    <div class="bd-card-title" style="color:var(--mx)">Methodology</div>
-    <div class="bd-method">
-      <p><strong style="color:#fff">KenPom Efficiency Ratings:</strong> Each team gets an adjusted efficiency margin (AdjEM) representing expected point differential per 100 possessions vs an average D-I opponent on a neutral court. Higher is better.</p>
-      <p><strong style="color:#fff">Torvik T-Rank Ratings:</strong> Bart Torvik's system uses similar tempo-free efficiency metrics but applies recency weighting, downweighting games older than 40 days. This better reflects how teams are playing right now heading into the tournament.</p>
-      <p><strong style="color:#fff">Injury Adjustments:</strong> Teams with significant injuries receive a negative delta applied on top of the blended rating, based on player importance (usage rate, on/off splits, role). UNC losing projected top-5 pick Caleb Wilson gets the largest adjustment at -9.0.</p>
-      <p><strong style="color:#fff">Blended Win Probability:</strong> Each team's base rating is a 50/50 blend of KenPom AdjEM and Torvik AdjEM. Injury deltas are then applied on top of the blended rating. Win probability uses log5: P(A wins) = 1 / (1 + 10^(-diff/12)), where diff = blended + injury-adjusted rating difference. A 10-point gap yields roughly 80% win probability.</p>
-      <p><strong style="color:#fff">Weighted Simulation:</strong> Each game is decided by a weighted coin flip using the blended probability. If a team has a 75% win probability, it wins 75% of the time across simulations. Same URL seed gives the same bracket — click the seed chip in the header to roll a new one.</p>
-    </div>
-  </div>
-
+<div class="overlay" id="overlay" hidden>
+  <div class="overlay-card" id="overlayCard" role="dialog" aria-modal="true" aria-labelledby="ovTitle"></div>
 </div>
 
-<div style="margin-top:14px;font-family:'IBM Plex Mono',monospace;font-size:0.65rem;color:rgba(255,255,255,0.2);text-align:center;padding-bottom:20px">
-  Built by Connor Florczyk · Model: KenPom + Torvik blended AdjEM + injury deltas → log5 weighted simulation (k=12)<br>
-  Rankings via <a href="https://kenpom.com/" target="_blank" rel="noopener" style="color:var(--mx);text-decoration:none;opacity:0.6">KenPom.com</a> &amp; <a href="https://barttorvik.com/" target="_blank" rel="noopener" style="color:var(--mx);text-decoration:none;opacity:0.6">BartTorvik.com</a> · Data as of March 16, 2026 · For entertainment purposes only
-</div>
+<div id="sr" class="sr-only" role="status"></div>
 
-<div style="font-family:'IBM Plex Mono',monospace;font-size:0.5rem;color:rgba(255,255,255,0.1);text-align:center;padding-bottom:28px;max-width:640px;margin:0 auto;line-height:1.7">
-  This site is not affiliated with, endorsed by, or in any way officially connected to the NCAA, March Madness, KenPom, or BartTorvik. "March Madness" is a registered trademark of the NCAA. All team names, logos, and related marks are the property of their respective owners. Statistical data is used for informational and entertainment purposes only. This tool does not constitute gambling advice. Simulated results are probabilistic and should not be relied upon for wagering decisions.
-</div>
+<footer class="foot">
+  Ratings: <a href="https://barttorvik.com/" target="_blank" rel="noopener">Bart Torvik</a>, as of Selection Sunday (March 15, 2026), so no tournament results leak in.
+  Logos and colors: ESPN. A fan project, not affiliated with the NCAA or any school.
+</footer>
 
-</div>
-
-<script src="engine.js"></script>
+<script src="arena-math.js"></script>
+<script src="app.js"></script>
 </body>
 </html>
