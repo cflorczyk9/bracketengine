@@ -27,7 +27,7 @@
   // Round names as they read inside a sentence ("lost in the second round").
   const SENTENCE_ROUNDS = ['first round', 'second round', 'Sweet 16', 'Elite 8', 'Final Four', 'title game'];
   function inRound(k) { return SENTENCE_ROUNDS[k]; }
-  function timesIn100(p) { const n = pct(p); return n < 1 ? 'fewer than 1 time in 100' : n === 1 ? '1 time in 100' : `${n} times in 100`; }
+  function timesIn100(p) { const n = pct(p); return n < 1 ? 'fewer than 1 time in 100' : n === 1 ? '1 time in 100' : n >= 100 ? 'more than 99 times in 100' : `${n} times in 100`; }
   function announce(msg) { const el = $('sr'); if (el) { el.textContent = ''; setTimeout(() => { el.textContent = msg; }, 50); } }
   function focusScreen(view) {
     const a = document.activeElement;
@@ -145,7 +145,7 @@
       <button class="btn primary" type="button" data-action="start">Start the run for ${esc(t.name)}</button>
       <div class="facts">
         <div class="fact"><b>${ordinal(t.torvik_rank)}</b><span>in the country by rating</span></div>
-        <div class="fact"><b>${t.adjoe.toFixed(1)}</b><span>points per 100 trips (average team ${S.meta.avg_oe.toFixed(1)})</span></div>
+        <div class="fact"><b>${M.offense(t).toFixed(1)}</b><span>points per 100 trips${t.injury_delta ? ', after injuries' : ''} (average team ${S.meta.avg_oe.toFixed(1)})</span></div>
       </div>
       <div class="best"><span class="panel-sub">Best moves</span>${top.map((x) => `<p><b>${esc(x.m.name)}:</b> ${esc(x.m.line(t))}, ${ordinal(x.r)} of 365</p>`).join('')}</div>
       <div class="panel-sub">Chance to reach each round</div>
@@ -159,6 +159,7 @@
 
   // ── run flow ───────────────────────────────────────────────────────────
   function startRun(team, seed) {
+    document.querySelectorAll('.toast').forEach((el) => el.remove());
     clearTimers();
     S.picked = team;
     S.tour = M.tournament(S.teams, S.meta, seed);
@@ -486,6 +487,9 @@
     if (tab) {
       if (tab.dataset.view === 'bracket') { renderBracket(); show('bracket'); }
       else if (S.revealed >= 5) { renderResult(); show('result'); }  // run is over: no frozen fight
+      else if (!S.playing && S.path[S.step] && S.path[S.step].game.winner !== S.picked && S.revealed >= S.step) {
+        toast('Your school is out. The rest of the bracket is playing out.', 3000); renderBracket(); show('bracket');
+      }
       else {
         show('fight');
         const cur = S.path[S.step];
