@@ -5,7 +5,6 @@
   const $ = (id) => document.getElementById(id);
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const pct = (p) => Math.round(p * 100);
-  const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   const TYPES = {
     paint: { name: 'Bruiser', color: '#9A3412' }, deep: { name: 'Sharpshooter', color: '#1D4ED8' },
@@ -22,9 +21,20 @@
   };
 
   // ── helpers ────────────────────────────────────────────────────────────
-  function later(fn, ms) { const t = setTimeout(fn, reduced ? Math.min(ms, 60) : ms); S.timers.push(t); return t; }
+  function later(fn, ms) { const t = setTimeout(fn, ms); S.timers.push(t); return t; }
   function clearTimers() { S.timers.forEach(clearTimeout); S.timers = []; }
   function seedColor(t) { return t.color; }
+  // Round names as they read inside a sentence ("lost in the second round").
+  const SENTENCE_ROUNDS = ['first round', 'second round', 'Sweet 16', 'Elite 8', 'Final Four', 'title game'];
+  function inRound(k) { return SENTENCE_ROUNDS[k]; }
+  function timesIn100(p) { const n = pct(p); return n < 1 ? 'fewer than 1 time in 100' : n === 1 ? '1 time in 100' : `${n} times in 100`; }
+  function announce(msg) { const el = $('sr'); if (el) { el.textContent = ''; setTimeout(() => { el.textContent = msg; }, 50); } }
+  function focusScreen(view) {
+    const a = document.activeElement;
+    if (a && a !== document.body && a.offsetParent !== null && document.contains(a)) return;
+    const h = document.querySelector(`#${view} [data-focus]`);
+    if (h) h.focus({ preventScroll: true });
+  }
   function ordinal(n) { const s = ['th', 'st', 'nd', 'rd'], v = n % 100; return n + (s[(v - 20) % 10] || s[v] || s[0]); }
   function typeOf(t) {
     let best = M.MOVES[0];
@@ -50,9 +60,9 @@
   }
   function limbColor(t) { return pale(t.color) ? '#14203A' : t.color; }
   function gloveColor(t) { return t.alt.toLowerCase() === t.color.toLowerCase() ? '#FFFFFF' : t.alt; }
-  function toast(msg) {
+  function toast(msg, ms = 2200) {
     const el = document.createElement('div'); el.className = 'toast'; el.textContent = msg; el.setAttribute('role', 'status');
-    document.body.appendChild(el); setTimeout(() => el.remove(), 2200);
+    document.body.appendChild(el); setTimeout(() => el.remove(), ms);
   }
 
   // A fighter: the school's real logo is the body, with eyes, arms and legs in team colors.
@@ -94,6 +104,7 @@
     $('tabs').hidden = !inRun;
     document.querySelectorAll('.tab').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.view === view)));
     window.scrollTo(0, 0);
+    focusScreen(view);
   }
 
   // ── pick screen ────────────────────────────────────────────────────────
@@ -104,11 +115,11 @@
       const list = S.teams.filter((t) => t.region === reg).sort((x, y) => x.seed - y.seed || x.slot - y.slot);
       return `<div class="region"><h2>${esc(reg[0] + reg.slice(1).toLowerCase())}</h2><ol>${list.map((t) => {
         const title = S.odds.get(t)[5];
-        const o = title >= 0.005 ? `${Math.max(1, pct(title))} in 100` : 'under 1';
+        const o = title >= 0.005 ? `${Math.max(1, pct(title))}%` : 'under 1%';
         return `<li><button type="button" class="team-btn" data-team="${esc(t.name)}" aria-pressed="${S.picked === t}">
           <span class="seed" style="background:${seedColor(t)};color:${light(t.color) ? '#14203A' : '#FFFFFF'}">${t.seed}</span>
-          <img src="${esc(t.logo)}" alt="">
-          <span class="nm">${esc(t.name)}</span>
+          <img src="${esc(t.logo)}" alt="" loading="lazy" decoding="async">
+          <span class="nm" title="${esc(t.name)}">${esc(t.name)}</span>
           <span class="odds" title="Chance to win the title">${o}</span></button></li>`;
       }).join('')}</ol></div>`;
     }).join('');
@@ -131,8 +142,9 @@
       <div class="panel-stage"><div class="stands" style="${standsStyle(t)};position:absolute;left:0;top:0;width:100%;height:120px;background-size:34px 30px"></div>${mascot(t, 'left')}</div>
       <div class="panel-title"><h2>${esc(t.name)}</h2><span>${t.seed} seed, ${esc(t.record)}</span></div>
       <span class="type-badge" style="background:${tp.color}">${tp.name} type</span>
+      <button class="btn primary" type="button" data-action="start">Start the run for ${esc(t.name)}</button>
       <div class="facts">
-        <div class="fact"><b>${ordinal(t.torvik_rank)}</b><span>best team in the country by rating</span></div>
+        <div class="fact"><b>${ordinal(t.torvik_rank)}</b><span>in the country by rating</span></div>
         <div class="fact"><b>${t.adjoe.toFixed(1)}</b><span>points per 100 trips (average team ${S.meta.avg_oe.toFixed(1)})</span></div>
       </div>
       <div class="best"><span class="panel-sub">Best moves</span>${top.map((x) => `<p><b>${esc(x.m.name)}:</b> ${esc(x.m.line(t))}, ${ordinal(x.r)} of 365</p>`).join('')}</div>
@@ -140,10 +152,9 @@
       <div>
         <div class="odds-val">${odds.map((p) => `<span>${pct(p)}%</span>`).join('')}</div>
         <div class="odds-row" aria-hidden="true">${odds.map((p) => `<div style="height:${Math.max(2, p * 100)}%;background:${t.color}"></div>`).join('')}</div>
-        <div class="odds-lbl">${['Rd 2', 'Sweet 16', 'Elite 8', 'Final 4', 'Title game', 'Champion'].map((x) => `<span>${x}</span>`).join('')}</div>
+        <div class="odds-lbl">${['Round 2', 'Sweet 16', 'Elite 8', 'Final Four', 'Title game', 'Win it all'].map((x) => `<span>${x}</span>`).join('')}</div>
       </div>
-      ${ff}
-      <button class="btn primary" type="button" data-action="start">Start ${esc(t.name)}'s run</button>`;
+      ${ff}`;
   }
 
   // ── run flow ───────────────────────────────────────────────────────────
@@ -172,7 +183,7 @@
   }
 
   function renderPath() {
-    return `<div class="path" aria-label="Your run">${SHORT_ROUNDS.map((nm, k) => {
+    return `<div class="path" aria-label="Your run"><h2 class="sr-only" tabindex="-1" data-focus>Fight</h2>${SHORT_ROUNDS.map((nm, k) => {
       const p = S.path[k];
       const shown = p && (k < S.step || (k === S.step && S.view === 'fight'));
       let cls = '', inner = '<span class="ph"></span>';
@@ -181,10 +192,16 @@
         inner = `<img src="${esc(v.opp.logo)}" alt="">`;
         if (k < S.step || S.revealed >= k) cls = p.game.winner === S.picked ? 'won' : 'lost';
         if (k === S.step && S.revealed < k) cls = 'now';
-        return `<div class="step ${cls}">${inner}<span>${nm}: ${esc(v.opp.name)}</span></div>`;
+        return `<div class="step ${cls}" title="${nm}: ${esc(v.opp.name)}">${inner}<span>${nm}</span></div>`;
       }
       return `<div class="step">${inner}<span>${nm}</span></div>`;
-    }).join('')}</div>`;
+    }).join('')}
+      <div class="controls">
+        <span class="lbl" id="speedLbl">Speed</span>
+        <div class="speed" role="group" aria-labelledby="speedLbl">${[1, 2, 4].map((sp) => `<button type="button" data-speed="${sp}" aria-pressed="${S.speed === sp}">${sp}x</button>`).join('')}</div>
+        <button type="button" class="btn small" data-action="skip-fight">Skip fight</button>
+        <button type="button" class="btn small" data-action="skip-run">Skip to the end</button>
+      </div></div>`;
   }
 
   // Range wide enough to show the whole curve even for a heavy favorite.
@@ -222,24 +239,18 @@
       <div class="arena">
         <div class="stands l" style="${standsStyle(you)}"></div><div class="stands r" style="${standsStyle(opp)}"></div>
         <div class="rail"></div><div class="floor"></div>
-        <div class="board"><div class="rd" id="fRound">${esc(p.name)}, round 1 of 10</div><div class="sc" id="fScore">0 : 0</div></div>
+        <div class="board"><div class="rd" id="fRound">${esc(p.name)}, bout 1 of 10</div><div class="sc" id="fScore">0 : 0</div></div>
         ${plate(you, 'l', pWin)}${plate(opp, 'r', 1 - pWin)}
         <div class="fighter l" id="fYou">${mascot(you, 'left')}</div>
         <div class="fighter r" id="fOpp">${mascot(opp, 'right')}</div>
       </div>
       <div class="deck">
         <div class="deck-left">
-          <div class="log"><p id="fLog">${esc(you.name)} vs ${esc(opp.name)}. The numbers give ${esc(you.name)} ${pct(pWin)} wins in 100 fights.</p></div>
-          <div class="moves">${moves.map((m) => `<div class="move" data-move="${m.id}" style="${m.edge >= 0.3 ? `background:${light(you.color) ? you.color : '#FFF0B3'}` : ''}">
+          <div class="log"><p id="fLog">${esc(you.name)} vs ${esc(opp.name)}. ${esc(you.name)} wins this fight ${timesIn100(pWin)}.</p></div>
+          <div class="moves">${moves.map((m) => `<div class="move${m.edge >= 0.3 ? ' tint' : ''}" data-move="${m.id}" style="${m.edge >= 0.3 ? `background:${light(you.color) ? you.color : '#FFF0B3'}` : ''}">
               <span class="mn">${esc(m.name)}</span><span class="mv">${esc(m.line)}</span>
               <span class="mr">${ordinal(m.rank)} of 365 teams</span>${edgeTag(m.edge)}</div>`).join('')}</div>
-          <div class="controls">
-            <span class="lbl" id="speedLbl">Speed</span>
-            <div class="speed" role="group" aria-labelledby="speedLbl">${[1, 2, 4].map((s) => `<button type="button" data-speed="${s}" aria-pressed="${S.speed === s}">${s}x</button>`).join('')}</div>
-            <button type="button" class="btn small" data-action="skip-fight">Skip this fight</button>
-            <button type="button" class="btn small" data-action="skip-run">Skip to the end</button>
-          </div>
-          <p class="src">The game picks a move each round from real stat edges. A strong move adds a little to that round, never more than 5 points of win chance over a whole fight.</p>
+          <p class="src">Each fight is 10 bouts of 4 minutes. Every bout, the game picks a move from real stat edges. A strong move adds a little, never more than 5 points of win chance over a whole fight.</p>
         </div>
         <div class="dist">
           <h2>Every way this fight can end</h2>
@@ -249,17 +260,18 @@
           <div class="callouts">
             <div><b>${pct(pWin)} of 100</b><span>fights ${esc(you.name)} wins</span></div>
             <div><b>${pct(close)} of 100</b><span>decided by 5 points or less</span></div>
-            <div><b>${Math.round(myExp.pa)} to ${Math.round(myExp.pb)}</b><span>most likely final score</span></div>
+            <div><b>${Math.round(myExp.pa)} to ${Math.round(myExp.pb)}</b><span>average final score</span></div>
           </div>
         </div>
       </div>`;
     S.playing = { k, i: 0 };
+    if (S.view === 'fight') focusScreen('fight');
     later(() => playRound(k, 0), 700 / S.speed);
   }
 
   function plate(t, side, p) {
     return `<div class="plate ${side}">
-      <div class="plate-head"><img src="${esc(t.logo)}" alt=""><span class="nm">${esc(t.name)}</span><span class="sd">${t.seed} seed, ${esc(t.record)}</span></div>
+      <div class="plate-head"><img src="${esc(t.logo)}" alt="" loading="lazy" decoding="async"><span class="nm">${esc(t.name)}</span><span class="sd">${t.seed} seed, ${esc(t.record)}</span></div>
       <div class="hp"><div id="hp${side}" style="width:${pct(p)}%;background:${barColor(t)}"></div></div>
       <div class="hp-lbl"><span>Health = chance to win</span><b id="hpv${side}">${pct(p)}%</b></div></div>`;
   }
@@ -285,7 +297,7 @@
 
   function playRound(k, i) {
     const g = S.path[k].game, r = g.rounds[i], v = view(g, r);
-    const label = r.ot ? `${S.path[k].name}, overtime` : `${S.path[k].name}, round ${r.n} of 10`;
+    const label = r.ot ? `${S.path[k].name}, overtime` : `${S.path[k].name}, bout ${r.n} of 10`;
     $('fRound').textContent = label;
     $('fScore').textContent = `${v.ys} : ${v.os}`;
     setHP(v.hp);
@@ -310,6 +322,7 @@
     $(won ? 'fOpp' : 'fYou').classList.add('down');
     const ot = g.ot ? (g.ot === 1 ? ' in overtime' : ` in ${g.ot} overtimes`) : '';
     $('fLog').textContent = won ? `${v.you.name} wins ${v.ys} to ${v.os}${ot}.` : `${v.opp.name} wins ${v.os} to ${v.ys}${ot}.`;
+    announce($('fLog').textContent);
     const isFinal = k === 5;
     if (won && isFinal) { later(() => finishRun(), 1400 / S.speed); return; }
     later(() => won ? overlayWin(k, v, ot) : overlayLoss(k, v, ot), 900 / S.speed);
@@ -320,26 +333,38 @@
     const nv = view(next.game);
     const nExp = youSide(next.game) === 'a' ? next.game.exp.winProb : 1 - next.game.exp.winProb;
     openOverlay(`<img src="${esc(v.you.logo)}" alt="">
-      <h2>${esc(v.you.name)} wins ${v.ys} to ${v.os}${esc(ot)}</h2>
-      <p>Next: ${esc(next.name)} against ${esc(nv.opp.name)} (${nv.opp.seed} seed). ${esc(v.you.name)} wins that fight ${pct(nExp)} times in 100.</p>
+      <h2 id="ovTitle">${esc(v.you.name)} wins ${v.ys} to ${v.os}${esc(ot)}</h2>
+      <p>Next, in the ${inRound(k + 1)}: ${esc(nv.opp.name)} (${nv.opp.seed} seed). ${esc(v.you.name)} wins that fight ${timesIn100(nExp)}.</p>
       <div class="row"><button class="btn primary" type="button" data-action="next">Next fight</button>
       <button class="btn" type="button" data-action="see-bracket">See the bracket</button></div>
       <p class="countdown" id="cd">Next fight starts in 4 seconds</p>`);
-    let n = 4;
-    const tick = () => { n -= 1; const el = $('cd'); if (!el) return; if (n <= 0) { nextFight(); return; } el.textContent = `Next fight starts in ${n} second${n === 1 ? '' : 's'}`; later(tick, 1000); };
-    later(tick, 1000);
+    countdown(4, (n) => `Next fight starts in ${n} second${n === 1 ? '' : 's'}`, nextFight);
   }
 
   function overlayLoss(k, v, ot) {
     openOverlay(`<img src="${esc(v.opp.logo)}" alt="">
-      <h2>${esc(v.you.name)}'s run ends in the ${esc(S.path[k].name)}</h2>
+      <h2 id="ovTitle">${esc(v.you.name)} is out in the ${inRound(k)}</h2>
       <p>${esc(v.opp.name)} won ${v.os} to ${v.ys}${esc(ot)}. The rest of the bracket still plays out, so you can see who wins it all.</p>
       <div class="row"><button class="btn primary" type="button" data-action="watch-rest">Watch the rest</button>
       <button class="btn" type="button" data-action="result">Skip to the champion</button></div>
       <p class="countdown" id="cd">The rest plays out in 5 seconds</p>`);
-    let n = 5;
-    const tick = () => { n -= 1; const el = $('cd'); if (!el) return; if (n <= 0) { watchRest(); return; } el.textContent = `The rest plays out in ${n} second${n === 1 ? '' : 's'}`; later(tick, 1000); };
+    countdown(5, (n) => `The rest plays out in ${n} second${n === 1 ? '' : 's'}`, watchRest);
+  }
+
+  // Auto-advance, unless the player is reading another screen or starts using the dialog.
+  function countdown(n, text, done) {
+    const el = $('cd');
+    if (S.view !== 'fight') { if (el) el.textContent = 'Choose an option to continue.'; return; }
+    const tick = () => {
+      n -= 1; const c = $('cd'); if (!c || c.dataset.paused) return;
+      if (n <= 0) { done(); return; }
+      c.textContent = text(n); later(tick, 1000);
+    };
     later(tick, 1000);
+  }
+  function pauseCountdown() {
+    const c = $('cd'); if (!c || c.dataset.paused || $('overlay').hidden) return;
+    c.dataset.paused = '1'; c.textContent = 'Paused. Choose an option to continue.';
   }
 
   function nextFight() { closeOverlay(); show('fight'); playFight(S.step + 1); }
@@ -353,7 +378,7 @@
     later(go, 600);
   }
 
-  function finishRun() { clearTimers(); closeOverlay(); S.revealed = 5; renderResult(); show('result'); }
+  function finishRun() { clearTimers(); closeOverlay(); S.playing = null; S.revealed = 5; renderResult(); show('result'); }
 
   // ── overlay ────────────────────────────────────────────────────────────
   let lastFocus = null;
@@ -368,7 +393,7 @@
   function teamRow(t, score, state) {
     if (!t) return '<div class="t tbd"><span class="s"></span><span></span><span class="n">To be decided</span><span class="p"></span></div>';
     const me = t === S.picked ? ' me' : '';
-    return `<div class="t ${state}${me}"><span class="s">${t.seed}</span><img src="${esc(t.logo)}" alt=""><span class="n">${esc(t.name)}</span><span class="p">${score === null ? '' : score}</span></div>`;
+    return `<div class="t ${state}${me}"><span class="s">${t.seed}</span><img src="${esc(t.logo)}" alt="" loading="lazy" decoding="async"><span class="n">${esc(t.name)}</span><span class="p">${score === null ? '' : score}</span></div>`;
   }
   function gameBox(rk, gi) {
     const g = S.tour.rounds[rk].games[gi];
@@ -395,7 +420,7 @@
     };
     const champ = S.revealed >= 5 ? S.tour.champion : null;
     $('bracket').innerHTML = `<div class="bk-wrap">
-      <div class="bk-head"><h1>The bracket</h1><p>${S.revealed < 0 ? 'Results fill in as each round finishes.' : `Through the ${esc(M.ROUND_NAMES[Math.min(S.revealed, 5)])}.`} Your school is marked in yellow.</p></div>
+      <div class="bk-head"><h1 tabindex="-1" data-focus>The bracket</h1><p>${S.revealed < 0 ? 'Results fill in as each round finishes.' : `Results through the ${inRound(Math.min(S.revealed, 5))}.`} Your school is marked in yellow.</p></div>
       <div class="bk-grid">${layout.map(regionHtml).join('')}</div>
       <div class="bk-final">
         <div><h3>Final Four: ${esc(b.semi1.map((x) => x[0] + x.slice(1).toLowerCase()).join(' vs '))}</h3>${gameBox(4, 0)}</div>
@@ -415,14 +440,14 @@
     const out = wonIt ? null : lastStep;
     const lead = wonIt
       ? `${esc(t.name)} won all six fights. The numbers gave that ${(S.odds.get(t)[5] * 100).toFixed(1)}% before the run started.`
-      : `${esc(t.name)} lost in the ${esc(out.name)} to ${esc(view(out.game).opp.name)}. Before the run, the numbers gave ${esc(champ.name)} a ${(S.odds.get(champ)[5] * 100).toFixed(1)}% chance to win the title.`;
+      : `${esc(t.name)} lost in the ${inRound(out.round)} to ${esc(view(out.game).opp.name)}. Before the run, the numbers gave ${esc(champ.name)} a ${(S.odds.get(champ)[5] * 100).toFixed(1)}% chance to win the title.`;
     const title = wonIt ? `${esc(t.name)} wins the title` : `${esc(champ.name)} wins the title`;
     $('result').innerHTML = `<div class="res">
       <div class="res-stage"><div class="stands" style="${standsStyle(champ)};position:absolute;left:0;top:0;background-size:34px 30px"></div>
         <svg class="crown" viewBox="0 0 100 60" aria-hidden="true"><path d="M8 52 L4 12 L28 32 L50 4 L72 32 L96 12 L92 52 Z" fill="#FFCB05" stroke="#14203A" stroke-width="5" stroke-linejoin="round"/></svg>
         ${mascot(champ, 'left')}</div>
       <div>
-        <h1>${title}</h1>
+        <h1 tabindex="-1" data-focus>${title}</h1>
         <p class="lead">${lead}</p>
         <ol class="runlist">${S.path.map((p) => {
           const v = view(p.game, p.game.rounds[p.game.rounds.length - 1]);
@@ -443,12 +468,21 @@
 
   document.addEventListener('click', (e) => {
     const tb = e.target.closest('.team-btn');
-    if (tb) { const t = S.teams.find((x) => x.name === tb.dataset.team); if (t !== S.picked) S.pendingSeed = null; S.picked = t; renderPick(); return; }
+    if (tb) {
+      const t = S.teams.find((x) => x.name === tb.dataset.team);
+      if (t !== S.picked) S.pendingSeed = null;
+      S.picked = t; renderPick();
+      const again = [...document.querySelectorAll('.team-btn')].find((b) => b.dataset.team === t.name);
+      if (again) again.focus();
+      announce(`${t.name} picked. ${t.seed} seed. Start button is in the panel on the right.`);
+      return;
+    }
     const sp = e.target.closest('[data-speed]');
     if (sp) { S.speed = Number(sp.dataset.speed); document.querySelectorAll('[data-speed]').forEach((b) => b.setAttribute('aria-pressed', String(b === sp))); return; }
     const tab = e.target.closest('.tab');
     if (tab) {
       if (tab.dataset.view === 'bracket') { renderBracket(); show('bracket'); }
+      else if (S.revealed >= 5) { renderResult(); show('result'); }  // run is over: no frozen fight
       else {
         show('fight');
         const cur = S.path[S.step];
@@ -476,11 +510,23 @@
     }
   });
   document.addEventListener('keydown', (e) => {
+    if (!$('overlay').hidden && e.key === 'Tab') {
+      const items = [...$('overlayCard').querySelectorAll('button')];
+      if (items.length) {
+        const i = items.indexOf(document.activeElement);
+        e.preventDefault();
+        items[(i + (e.shiftKey ? -1 : 1) + items.length) % items.length].focus();
+      }
+      pauseCountdown();
+      return;
+    }
     if (e.key === 'Escape' && !$('overlay').hidden) {
       const b = $('overlayCard').querySelector('[data-action="see-bracket"], [data-action="result"]');
       if (b) b.click();
     }
   });
+
+  $('overlayCard').addEventListener('pointerdown', pauseCountdown);
 
   // ── boot ───────────────────────────────────────────────────────────────
   fetch('data/arena.json').then((r) => r.json()).then((data) => {
@@ -491,6 +537,7 @@
     if (t) { S.picked = t; const sd = Number(h.get('seed')); if (Number.isFinite(sd) && sd > 0) S.pendingSeed = sd >>> 0; }
     renderPick();
     show('pick');
+    if (!t && h.get('seed')) toast('Old bracket links no longer replay. Pick a school to start a new run.', 6000);
   }).catch(() => {
     $('pickPanel').innerHTML = '<p class="empty">The team data did not load. Refresh the page to try again.</p>';
   });

@@ -33,8 +33,8 @@
     { id: 'deep', name: 'Deep shot', stat: 'p3', counter: 'p3_d', line: (t) => `${fmt(t.stats.p3)}% of three-point shots go in` },
     { id: 'glass', name: 'Glass crash', stat: 'or', counter: 'dr', line: (t) => `grabs ${fmt(t.stats.or)}% of its own misses` },
     { id: 'hawk', name: 'Ball hawk', stat: 'to_d', counter: 'to', line: (t) => `forces a turnover on ${fmt(t.stats.to_d)}% of trips` },
-    { id: 'hands', name: 'Sure hands', stat: 'to', counter: 'to_d', line: (t) => `turns it over on only ${fmt(t.stats.to)}% of trips` },
-    { id: 'lock', name: 'Lockdown', stat: 'efg_d', counter: 'efg', line: (t) => `holds opponents to ${fmt(t.stats.efg_d)}% shooting` },
+    { id: 'hands', name: 'Sure hands', stat: 'to', counter: 'to_d', line: (t) => `turns it over on ${fmt(t.stats.to)}% of trips` },
+    { id: 'lock', name: 'Lockdown', stat: 'efg_d', counter: 'efg', line: (t) => `opponents shoot ${fmt(t.stats.efg_d)}% (effective)` },
   ];
 
   function fmt(x) { return (Math.round(x * 10) / 10).toFixed(1); }
