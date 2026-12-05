@@ -364,7 +364,7 @@
   }
   function pauseCountdown() {
     const c = $('cd'); if (!c || c.dataset.paused || $('overlay').hidden) return;
-    c.dataset.paused = '1'; c.textContent = 'Paused. Choose an option to continue.';
+    c.dataset.paused = '1'; c.textContent = 'Paused. Choose an option to continue.'; announce(c.textContent);
   }
 
   function nextFight() { closeOverlay(); show('fight'); playFight(S.step + 1); }
@@ -373,7 +373,10 @@
     clearTimers(); closeOverlay(); renderBracket(); show('bracket');
     const go = () => {
       if (S.revealed >= 5) { later(finishRun, 1200); return; }
-      S.revealed += 1; renderBracket(); later(go, 1300);
+      const hadFocus = $('bracket').contains(document.activeElement);
+      S.revealed += 1; renderBracket();
+      if (hadFocus) focusScreen('bracket');
+      later(go, 1300);
     };
     later(go, 600);
   }
@@ -520,8 +523,9 @@
       pauseCountdown();
       return;
     }
+    if (!$('overlay').hidden && e.key !== 'Escape') pauseCountdown();
     if (e.key === 'Escape' && !$('overlay').hidden) {
-      const b = $('overlayCard').querySelector('[data-action="see-bracket"], [data-action="result"]');
+      const b = $('overlayCard').querySelector('[data-action="see-bracket"], [data-action="watch-rest"]');
       if (b) b.click();
     }
   });
