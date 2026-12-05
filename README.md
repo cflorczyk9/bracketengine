@@ -12,6 +12,10 @@ Pick one of the 64 schools in the 2026 bracket. Its logo becomes a fighter, and 
 
 Ratings are Bart Torvik's as of Selection Sunday (March 15, 2026), so the game never sees tournament results.
 
+Injuries: 12 teams carry the March 16, 2026 injury list from `data/teams.json` (for example Duke -3.5). Half of each team's injury points come off its offense and half go onto its defense. The pick screen shows the note.
+
+`data/teams.json` also sets the bracket: seeds, regions and slot order.
+
 ## Run it
 
 - `python3 -m http.server` in this folder, then open http://localhost:8000
