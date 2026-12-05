@@ -53,8 +53,10 @@ def col(name, nth=0):
 C = {"efg": col("eFG%"), "efg_d": col("eFG% Def"), "to": col("TO%"), "to_d": col("TO% Def."),
      "or": col("OR%"), "dr": col("DR%"), "ftr": col("FTR"), "p2": col("2p%"), "p2_d": col("2p%D"),
      "p3": col("3P%"), "p3_d": col("3pD%"), "ft": col("ft%")}
+ff_rank = {}
 for r in rows[1:]:
     ff[r[0]] = {k: float(r[i]) for k, i in C.items()}
+    ff_rank[r[0]] = {k: int(r[i + 1]) for k, i in C.items()}  # Torvik's own rank column sits right after each stat
 
 def pct_rank(key, higher_better=True):
     vals = sorted(v[key] for v in ff.values())
@@ -64,12 +66,9 @@ def pct_rank(key, higher_better=True):
         p = below / (n - 1)
         return round(p if higher_better else 1 - p, 3)
     return f
-LOWER_BETTER = {"efg_d", "to", "p2_d", "p3_d"}
+# dr in this file is the opponent's offensive rebound rate, so lower is better (Torvik ranks 22.4% as 1st).
+LOWER_BETTER = {"efg_d", "to", "p2_d", "p3_d", "dr"}
 RANKERS = {k: pct_rank(k, k not in LOWER_BETTER) for k in C}
-def ordinal(key, x):
-    vals = sorted((v[key] for v in ff.values()), reverse=key not in LOWER_BETTER)
-    return vals.index(x) + 1
-
 espn = {t["team"]["location"]: t["team"] for t in
         json.load(open(f"{SRC}/espn/teams.json"))["sports"][0]["leagues"][0]["teams"]}
 
@@ -92,10 +91,17 @@ def team_record(tv_name, es_loc, display, seed, region, slot, extra=None):
         "color": "#" + (e.get("color") or "333333"), "alt": "#" + (e.get("alternateColor") or "ffffff"),
         "record": d["record"], "adjoe": round(float(d["adjoe"]), 2), "adjde": round(float(d["adjde"]), 2),
         "tempo": round(float(d["adjt"]), 2), "torvik_rank": int(d["rank"]),
-        "stats": s, "pct": {k: RANKERS[k](s[k]) for k in C}, "rank": {k: ordinal(k, s[k]) for k in C},
+        "stats": s, "pct": {k: RANKERS[k](s[k]) for k in C}, "rank": ff_rank[tv_name],
     }
     if extra: out.update(extra)
     return out
+
+def with_injury(rec, src_team):
+    """Carry the owner's March injury adjustment (points of efficiency margin per 100 trips)."""
+    if src_team.get("injury_delta"):
+        rec["injury_delta"] = src_team["injury_delta"]
+        rec["injury_note"] = src_team.get("injury_note", "")
+    return rec
 
 src = json.load(open(os.path.join(REPO, "data/teams.json")))
 teams, first_four = [], []
@@ -107,16 +113,17 @@ for region, lst in src["regions"].items():
             win, line = first_four_winner(a_tv, b_tv)
             w = FIRST_FOUR[n][0] if win == a_tv else FIRST_FOUR[n][1]
             first_four.append({"region": region, "seed": t["seed"], "teams": [a_disp, b_disp], "result": line})
-            teams.append(team_record(w[0], w[1], w[2], t["seed"], region, slot, {"first_four": line}))
+            teams.append(with_injury(team_record(w[0], w[1], w[2], t["seed"], region, slot, {"first_four": line}), t))
         else:
             tv, es = FIX.get(n, (n, n))
-            teams.append(team_record(tv, es, n, t["seed"], region, slot))
+            teams.append(with_injury(team_record(tv, es, n, t["seed"], region, slot), t))
 
 out = {
     "_meta": {
         "ratings": f"Bart Torvik adjusted efficiency and tempo as of {RATING_DATE} (Selection Sunday)",
         "shooting": "Bart Torvik four factors and shooting splits, full 2025-26 season (move names only)",
         "logos_colors": "ESPN team list",
+        "injuries": "Owner's March 16, 2026 injury list (data/teams.json), applied as efficiency-margin points",
         "avg_oe": round(avg_oe, 3), "avg_tempo": round(avg_t, 3),
         "bracket": src["bracket"],
     },
