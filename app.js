@@ -125,7 +125,8 @@
     const odds = S.odds.get(t);
     const tp = typeOf(t);
     const top = M.MOVES.map((m) => ({ m, p: t.pct[m.stat], r: t.rank[m.stat] })).sort((a, b) => b.p - a.p).slice(0, 2);
-    const ff = t.first_four ? `<p class="src">Won its First Four game: ${esc(t.first_four)}.</p>` : '';
+    const ff = (t.first_four ? `<p class="src">Won its First Four game: ${esc(t.first_four)}.</p>` : '')
+      + (t.injury_delta ? `<p class="src"><b>Injury:</b> ${esc(t.injury_note)} Rating lowered by ${Math.abs(t.injury_delta)} points.</p>` : '');
     $('pickPanel').innerHTML = `
       <div class="panel-stage"><div class="stands" style="${standsStyle(t)};position:absolute;left:0;top:0;width:100%;height:120px;background-size:34px 30px"></div>${mascot(t, 'left')}</div>
       <div class="panel-title"><h2>${esc(t.name)}</h2><span>${t.seed} seed, ${esc(t.record)}</span></div>

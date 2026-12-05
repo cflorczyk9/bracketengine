@@ -2,6 +2,7 @@
 
    The model, in order:
    1. Possessions = teamA tempo x teamB tempo / national average tempo.
+   (Injured teams: half the injury points come off offense, half go onto defense.)
    2. Points per 100 possessions = own offense x opponent defense / national average.
    3. Expected margin = A's expected points - B's expected points.
    4. Real game margins scatter around that with a standard deviation of MARGIN_SD points,
@@ -63,10 +64,15 @@
     return z >= 0 ? 0.5 * (1 + e) : 0.5 * (1 - e);
   }
 
+  // Injury adjustment (owner's March list) is in points of efficiency margin per 100 trips.
+  // Half comes off the offense and half is added to the defense.
+  function offense(t) { return t.adjoe + (t.injury_delta || 0) / 2; }
+  function defense(t) { return t.adjde - (t.injury_delta || 0) / 2; }
+
   function expected(a, b, meta) {
     const poss = a.tempo * b.tempo / meta.avg_tempo;
-    const pa = a.adjoe * b.adjde / meta.avg_oe * poss / 100;
-    const pb = b.adjoe * a.adjde / meta.avg_oe * poss / 100;
+    const pa = offense(a) * defense(b) / meta.avg_oe * poss / 100;
+    const pb = offense(b) * defense(a) / meta.avg_oe * poss / 100;
     const margin = pa - pb;
     return { poss, pa, pb, margin, winProb: phi(margin / CFG.MARGIN_SD) };
   }
@@ -181,7 +187,7 @@
     return out;
   }
 
-  const api = { CFG, MOVES, ROUND_NAMES, rng, gauss, phi, expected, moveEdges, pickMove, liveWinProb, fight, tournament, pathOf, advanceOdds, bracketOrder };
+  const api = { offense, defense, CFG, MOVES, ROUND_NAMES, rng, gauss, phi, expected, moveEdges, pickMove, liveWinProb, fight, tournament, pathOf, advanceOdds, bracketOrder };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.ArenaMath = api;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -115,3 +115,12 @@ test('a fight that stays tied after 20 overtimes still ends with a winner and a 
   assert.strictEqual(last.scoreB, f.scoreB);
   assert.strictEqual(last.hpA, f.scoreA > f.scoreB ? 1 : 0);
 });
+
+test('injuries from the owner list lower a team: Duke with its injury wins less often than a healthy Duke', () => {
+  const duke = T('Duke'), opp = T('Houston');
+  assert.strictEqual(duke.injury_delta, -3.5);
+  const healthy = Object.assign({}, duke, { injury_delta: 0 });
+  const hurt = M.expected(duke, opp, meta).winProb, fine = M.expected(healthy, opp, meta).winProb;
+  assert.ok(hurt < fine - 0.05, `hurt ${hurt} vs healthy ${fine}`);
+  assert.strictEqual(M.offense(duke) - M.defense(duke), duke.adjoe - duke.adjde - 3.5);
+});
