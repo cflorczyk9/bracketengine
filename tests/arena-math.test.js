@@ -192,3 +192,49 @@ test('rebounding direction: Michigan St (fewest offensive boards allowed) is the
   assert.strictEqual(msu.rank.dr, 1);
   assert.ok(msu.pct.dr > 0.95, `pct ${msu.pct.dr}`);
 });
+
+test('advanceOdds: first-round odds equal the matchup win chance, and injuries count', () => {
+  const odds = M.advanceOdds(data.teams, meta);
+  const list = M.bracketOrder(data.teams, meta.bracket);
+  const [a, b] = [list[0], list[1]];
+  assert.ok(Math.abs(odds.get(a)[0] - M.expected(a, b, meta).winProb) < 1e-12);
+  const duke = T('Duke');
+  const healed = data.teams.map((t) => (t === duke ? Object.assign({}, t, { injury_delta: 0 }) : t));
+  const healedDuke = healed.find((t) => t.name === 'Duke');
+  const o2 = M.advanceOdds(healed, meta);
+  assert.ok(o2.get(healedDuke)[5] > odds.get(duke)[5] + 0.01, 'a healthy Duke should win the title more often');
+});
+
+test('live health every round matches the formula from the score so far', () => {
+  for (const [x, y] of [['Duke', 'Siena'], ['Siena', 'Duke']]) {
+    const f = M.fight(T(x), T(y), meta, M.rng(11));
+    for (let k = 0; k < M.CFG.ROUNDS - 1; k++) {
+      const r = f.rounds[k];
+      assert.ok(Math.abs(r.hpA - M.liveWinProb(r.scoreA - r.scoreB, f.exp.margin, k + 1)) < 1e-12, `round ${k + 1}`);
+    }
+  }
+});
+
+test('every move points the right way: attacker strong vs defender weak gives a positive edge', () => {
+  const keys = ['p2', 'p2_d', 'p3', 'p3_d', 'or', 'dr', 'to', 'to_d', 'efg', 'efg_d'];
+  const expectCounter = { paint: 'p2_d', deep: 'p3_d', glass: 'dr', hawk: 'to', hands: 'to_d', lock: 'efg' };
+  for (const m of M.MOVES) {
+    assert.strictEqual(m.counter, expectCounter[m.id], m.id);
+    const att = { pct: {}, stats: data.teams[0].stats }, def = { pct: {} };
+    keys.forEach((k) => { att.pct[k] = 0.5; def.pct[k] = 0.5; });
+    att.pct[m.stat] = 0.9; def.pct[m.counter] = 0.2;
+    assert.ok(Math.abs(M.moveEdges(att, def).find((e) => e.id === m.id).edge - 0.7) < 1e-9, m.id);
+  }
+});
+
+test('lopsided fight: Duke vs Siena simulated share and average margin match the formula', () => {
+  const a = T('Duke'), b = T('Siena'); const ex = M.expected(a, b, meta);
+  const r = M.rng(4242); let w = 0, sum = 0; const N = 10000;
+  for (let i = 0; i < N; i++) { const f = M.fight(a, b, meta, r, { nudge: false }); if (f.winner === a) w++; if (!f.ot) sum += f.scoreA - f.scoreB; }
+  assert.ok(Math.abs(w / N - ex.winProb) < 0.015, `share ${w / N} vs ${ex.winProb}`);
+  // Spread of margins is about MARGIN_SD: check the share of fights won by 20+ against the formula.
+  let big = 0; const r2 = M.rng(99);
+  for (let i = 0; i < N; i++) { const f = M.fight(a, b, meta, r2, { nudge: false }); if (f.scoreA - f.scoreB >= 20) big++; }
+  const want = 1 - M.phi((19.5 - ex.margin) / M.CFG.MARGIN_SD);
+  assert.ok(Math.abs(big / N - want) < 0.03, `20+ wins ${big / N} vs ${want}`);
+});
