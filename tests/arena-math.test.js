@@ -124,3 +124,71 @@ test('injuries from the owner list lower a team: Duke with its injury wins less 
   assert.ok(hurt < fine - 0.05, `hurt ${hurt} vs healthy ${fine}`);
   assert.strictEqual(M.offense(duke) - M.defense(duke), duke.adjoe - duke.adjde - 3.5);
 });
+
+test('bracket order: regions run semi1 then semi2, first round pairs 1v16 then 8v9, Final Four pairs the right regions', () => {
+  const list = M.bracketOrder(data.teams, meta.bracket);
+  const regs = [meta.bracket.semi1[0], meta.bracket.semi1[1], meta.bracket.semi2[0], meta.bracket.semi2[1]];
+  regs.forEach((reg, r) => { for (let i = 0; i < 16; i++) assert.strictEqual(list[r * 16 + i].region, reg); });
+  assert.deepStrictEqual([list[0].seed, list[1].seed, list[2].seed, list[3].seed], [1, 16, 8, 9]);
+  const tour = M.tournament(data.teams, meta, 99);
+  const ff = tour.rounds[4].games;
+  assert.deepStrictEqual([ff[0].a.region, ff[0].b.region].sort(), [...meta.bracket.semi1].sort());
+  assert.deepStrictEqual([ff[1].a.region, ff[1].b.region].sort(), [...meta.bracket.semi2].sort());
+});
+
+test('pathOf: the champion plays 6 games, one per round, and wins each', () => {
+  const tour = M.tournament(data.teams, meta, 99);
+  const p = M.pathOf(tour, tour.champion);
+  assert.deepStrictEqual(p.map((x) => x.round), [0, 1, 2, 3, 4, 5]);
+  for (const x of p) assert.strictEqual(x.game.winner, tour.champion);
+});
+
+test('expected(): hand-checked numbers for league-average teams and a known edge', () => {
+  const avg = { adjoe: meta.avg_oe, adjde: meta.avg_oe, tempo: meta.avg_tempo };
+  const e = M.expected(avg, avg, meta);
+  assert.ok(Math.abs(e.poss - meta.avg_tempo) < 1e-9);
+  assert.ok(Math.abs(e.pa - meta.avg_oe * meta.avg_tempo / 100) < 1e-9);
+  assert.strictEqual(e.margin, 0);
+  assert.ok(Math.abs(e.winProb - 0.5) < 1e-6);
+  // 11 points better on offense at average pace = 11% more points: margin = avg_tempo * 11 / 100.
+  const good = Object.assign({}, avg, { adjoe: meta.avg_oe + 11 });
+  const g = M.expected(good, avg, meta);
+  assert.ok(Math.abs(g.margin - meta.avg_tempo * 11 / 100) < 1e-9);
+  // Faster teams play more trips.
+  const fast = Object.assign({}, avg, { tempo: meta.avg_tempo + 6 });
+  assert.ok(Math.abs(M.expected(fast, avg, meta).poss - (meta.avg_tempo + 6)) < 1e-9);
+});
+
+test('live health mid-game: a lead helps, time left matters, a tie at the end is 50/50', () => {
+  assert.ok(M.liveWinProb(6, 0, 5) > 0.5);
+  assert.ok(M.liveWinProb(6, 0, 9) > M.liveWinProb(6, 0, 5), 'same lead is worth more with less time left');
+  // Favored by 10, tied at the half: half the expected edge is still to come.
+  assert.ok(Math.abs(M.liveWinProb(0, 10, 5) - M.phi(5 / (11 * Math.sqrt(0.5)))) < 1e-9);
+  assert.strictEqual(M.liveWinProb(0, 10, 10), 0.5);
+  assert.strictEqual(M.liveWinProb(1, -10, 10), 1);
+});
+
+test('moves point the right way: a better shooter has a positive edge, and better moves win more rounds', () => {
+  const hi = { pct: { p2: 0.9, p2_d: 0.9, p3: 0.5, p3_d: 0.5, or: 0.5, dr: 0.5, to: 0.5, to_d: 0.5, efg: 0.5, efg_d: 0.5 }, stats: data.teams[0].stats };
+  const lo = { pct: { p2: 0.1, p2_d: 0.1, p3: 0.5, p3_d: 0.5, or: 0.5, dr: 0.5, to: 0.5, to_d: 0.5, efg: 0.5, efg_d: 0.5 }, stats: data.teams[0].stats };
+  const edge = (a, b, id) => M.moveEdges(a, b).find((m) => m.id === id).edge;
+  assert.ok(Math.abs(edge(hi, lo, 'paint') - 0.8) < 1e-9);
+  assert.ok(Math.abs(edge(lo, hi, 'paint') + 0.8) < 1e-9);
+  // Same ratings, different move strength: the team with better moves wins more with nudges on.
+  const base = { adjoe: meta.avg_oe, adjde: meta.avg_oe, tempo: meta.avg_tempo };
+  const A = Object.assign({}, base, hi), B = Object.assign({}, base, lo);
+  const r = M.rng(77); let w = 0; const N = 20000;
+  for (let i = 0; i < N; i++) if (M.fight(A, B, meta, r).winner === A) w++;
+  assert.ok(w / N > 0.51, `better moves won ${w / N}`);
+  // And the most likely move is the best one (softmax prefers higher edges).
+  const picks = { paint: 0 }; const r2 = M.rng(3);
+  const eds = M.moveEdges(hi, lo);
+  for (let i = 0; i < 5000; i++) if (M.pickMove(eds, r2).id === 'paint') picks.paint++;
+  assert.ok(picks.paint / 5000 > 1 / 6 + 0.1, `paint picked ${picks.paint / 5000}`);
+});
+
+test('rebounding direction: Michigan St (fewest offensive boards allowed) is the toughest Glass crash matchup', () => {
+  const msu = T('Michigan St');
+  assert.strictEqual(msu.rank.dr, 1);
+  assert.ok(msu.pct.dr > 0.95, `pct ${msu.pct.dr}`);
+});
